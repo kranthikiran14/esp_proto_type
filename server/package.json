@@ -1,0 +1,16 @@
+{
+  "name": "envnode-receiver",
+  "version": "1.0.0",
+  "description": "Minimal MQTT receiver — shows ESP32 data as it arrives",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mqtt": "^5.10.3"
+  }
+}

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EnvNode — Data Receiver</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 1.5rem; }
+    h1 { font-size: 1.25rem; margin-bottom: 0.25rem; }
+    .sub { color: #94a3b8; font-size: 0.875rem; margin-bottom: 1.5rem; }
+    .status { display: flex; gap: 1rem; margin-bottom: 1rem; font-size: 0.875rem; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .dot.ok { background: #22c55e; }
+    .dot.wait { background: #eab308; }
+    .empty { color: #64748b; padding: 2rem; text-align: center; border: 1px dashed #334155; border-radius: 8px; }
+    .msg { background: #1e293b; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; border-left: 4px solid #3b82f6; }
+    .msg.high { border-left-color: #ef4444; }
+    .msg.low { border-left-color: #06b6d4; }
+    .msg-head { display: flex; justify-content: space-between; font-size: 0.75rem; color: #94a3b8; margin-bottom: 0.5rem; }
+    .temp { font-size: 1.5rem; font-weight: 700; }
+    .meta { font-size: 0.875rem; color: #cbd5e1; margin-top: 0.25rem; }
+    pre { font-size: 0.75rem; color: #64748b; margin-top: 0.5rem; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>EnvNode Receiver</h1>
+  <p class="sub">Shows data sent by your ESP32 — updates live when MQTT messages arrive</p>
+  <div class="status">
+    <span><span class="dot wait" id="liveDot"></span><span id="liveLabel">Connecting...</span></span>
+    <span id="count">0 messages</span>
+  </div>
+  <div id="feed"><div class="empty">Waiting for ESP32... complete Step 1–5 in docs/STEP_BY_STEP.md</div></div>
+
+  <script>
+    const feed = document.getElementById('feed');
+    const countEl = document.getElementById('count');
+    const liveDot = document.getElementById('liveDot');
+    const liveLabel = document.getElementById('liveLabel');
+    let total = 0;
+
+    function tempClass(payload) {
+      if (!payload.temp_c) return '';
+      if (payload.temp_c >= 40) return 'high';
+      if (payload.temp_c <= 10) return 'low';
+      return '';
+    }
+
+    function render(entry) {
+      const p = entry.payload;
+      const cls = tempClass(p);
+      const div = document.createElement('div');
+      div.className = 'msg ' + cls;
+      div.innerHTML = `
+        <div class="msg-head">
+          <span>${entry.topic}</span>
+          <span>${new Date(entry.time).toLocaleTimeString()}</span>
+        </div>
+        <div class="temp">${p.temp_c != null ? p.temp_c + '°C' : '—'} <span style="font-size:0.875rem;font-weight:400;color:#94a3b8">${p.sim_mode || ''}</span></div>
+        <div class="meta">
+          Device: ${p.device_id || '—'} &nbsp;|&nbsp;
+          Humidity: ${p.humidity_pct != null ? p.humidity_pct + '%' : '—'} &nbsp;|&nbsp;
+          RSSI: ${p.rssi ?? '—'} dBm
+        </div>
+        <pre>${JSON.stringify(p, null, 2)}</pre>
+      `;
+      if (feed.querySelector('.empty')) feed.innerHTML = '';
+      feed.prepend(div);
+    }
+
+    fetch('/api/messages').then(r => r.json()).then(list => {
+      list.reverse().forEach(m => { total++; render(m); });
+      countEl.textContent = total + ' messages';
+    });
+
+    const es = new EventSource('/api/events');
+    es.onopen = () => {
+      liveDot.className = 'dot ok';
+      liveLabel.textContent = 'Live — waiting for ESP32 data';
+    };
+    es.onmessage = (e) => {
+      total++;
+      countEl.textContent = total + ' messages';
+      render(JSON.parse(e.data));
+    };
+    es.onerror = () => {
+      liveDot.className = 'dot wait';
+      liveLabel.textContent = 'Reconnecting...';
+    };
+  </script>
+</body>
+</html>

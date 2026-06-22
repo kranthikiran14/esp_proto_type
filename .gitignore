@@ -1,0 +1,20 @@
+# Build artifacts
+firmware/.pio/
+firmware/include/config.h
+
+# Python venv
+.venv/
+
+# Node
+server/node_modules/
+server/data/*.db
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Secrets
+.env
+*.pem
